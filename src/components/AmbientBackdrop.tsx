@@ -1600,11 +1600,19 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
     const onScroll = () => {
       scrollTarget = Math.max(0, Math.min(1, window.scrollY / cachedMaxScroll));
       if (isMobile) {
-        isScrolling = true;
+        if (!isScrolling) {
+          isScrolling = true;
+          cancelAnimationFrame(frameId);
+          frameId = 0;
+        }
         window.clearTimeout(scrollIdleTimer);
         scrollIdleTimer = window.setTimeout(() => {
           isScrolling = false;
-        }, 140);
+          if (!disposed && !tabHidden && !contextLost) {
+            lastTs = performance.now();
+            scheduleNext();
+          }
+        }, 125);
       }
     };
     onScroll();
@@ -1645,7 +1653,7 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       window.clearTimeout(timerId);
       frameId = 0;
       timerId = 0;
-      if (disposed || tabHidden || contextLost) return;
+      if (disposed || tabHidden || contextLost || (isMobile && isScrolling)) return;
       if (isSoft) {
         scheduleAfterDraw(renderer, tick, (id) => {
           timerId = id;
@@ -1658,16 +1666,13 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
     let lastRenderTs = 0;
     const tick = () => {
       if (disposed || tabHidden || contextLost) return;
+      if (isMobile && isScrolling) return;
 
       const now = performance.now();
-      // Pace background cosmos at steady 30fps on mobile (24fps while scrolling)
-      // to keep FULL native resolution & shaders while cutting GPU contention in half.
-      if (isMobile && lastRenderTs > 0) {
-        const minInterval = isScrolling ? 42 : 31;
-        if (now - lastRenderTs < minInterval) {
-          scheduleNext();
-          return;
-        }
+      // Keep full native resolution & shaders while pacing background cosmos at steady 30fps on mobile.
+      if (isMobile && lastRenderTs > 0 && now - lastRenderTs < 32) {
+        scheduleNext();
+        return;
       }
       const dt = Math.min((now - lastTs) / 1000, 0.06);
       lastTs = now;
@@ -1969,6 +1974,7 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       ref={mountRef}
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#010618]"
+      style={{ contain: 'strict', transform: 'translate3d(0, 0, 0)' }}
     />
   );
 }

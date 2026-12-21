@@ -2082,11 +2082,31 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
         }
       };
 
+      let isMobileScrolling = false;
+      let mobileScrollIdleTimer = 0;
+      const onScrollInvalidate = () => {
+        invalidateRect();
+        if (tier !== 'mobile') return;
+        if (!isMobileScrolling) {
+          isMobileScrolling = true;
+          cancelAnimationFrame(frameId);
+          frameId = 0;
+        }
+        window.clearTimeout(mobileScrollIdleTimer);
+        mobileScrollIdleTimer = window.setTimeout(() => {
+          isMobileScrolling = false;
+          if (!disposed && !tabHidden && inViewport && !contextLost) {
+            lastTs = performance.now();
+            scheduleNext();
+          }
+        }, 125);
+      };
+
       domEl.addEventListener('pointermove', onPointerMove, { passive: true });
       domEl.addEventListener('pointerleave', onPointerLeave, { passive: true });
       domEl.addEventListener('pointerdown', onPointerDown, { passive: true });
       domEl.addEventListener('pointerup', onPointerUp, { passive: true });
-      window.addEventListener('scroll', invalidateRect, { passive: true });
+      window.addEventListener('scroll', onScrollInvalidate, { passive: true });
 
       // Resize observer for crisp responsiveness on desktop, tablet & mobile
       const ro = new ResizeObserver(() => {
@@ -2332,7 +2352,7 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
         window.clearTimeout(timerId);
         frameId = 0;
         timerId = 0;
-        if (disposed || tabHidden || !inViewport || contextLost) return;
+        if (disposed || tabHidden || !inViewport || contextLost || isMobileScrolling) return;
         if (isSoft) {
           scheduleAfterDraw(renderer, tick, (id) => {
             timerId = id;
@@ -2343,7 +2363,7 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
       };
 
       const tick = () => {
-        if (disposed || tabHidden || !inViewport || contextLost) return;
+        if (disposed || tabHidden || !inViewport || contextLost || isMobileScrolling) return;
 
         const now = performance.now();
         const dt = Math.min((now - lastTs) / 1000, 0.055);
@@ -2787,8 +2807,9 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
         cancelAnimationFrame(frameId);
         window.clearTimeout(fontRefreshTimer);
         window.clearTimeout(chapterWarmTimer);
+        window.clearTimeout(mobileScrollIdleTimer);
         window.clearTimeout(timerId);
-        window.removeEventListener('scroll', invalidateRect);
+        window.removeEventListener('scroll', onScrollInvalidate);
         ro.disconnect();
         io.disconnect();
         document.removeEventListener('visibilitychange', onVisibility);
