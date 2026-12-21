@@ -23,7 +23,7 @@ export function Navbar({ onInteractiveHover }: NavbarProps) {
   }, []);
 
   useEffect(() => {
-    const sectionIds = ['home', 'about', 'admins', 'sectors', 'portal', 'memories', 'wishes', 'join'];
+    const sectionIds = ['home', 'about', 'admins', 'sectors', 'join'];
     const elements = sectionIds
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => Boolean(el));

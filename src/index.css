@@ -1545,16 +1545,6 @@ html.has-heart-cursor [role="button"] {
 }
 
 /* Interactive Magical World Animations (GPU-composited transform/opacity/dash only) */
-@keyframes portal-ring-rotate {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-@keyframes portal-ring-rotate-rev {
-  from { transform: rotate(360deg); }
-  to { transform: rotate(0deg); }
-}
-
 @keyframes island-levitate-a {
   0%, 100% { transform: translate3d(0, 0, 0); }
   50% { transform: translate3d(0, -14px, 0); }
@@ -1575,19 +1565,6 @@ html.has-heart-cursor [role="button"] {
   50% { transform: translate3d(6px, -2px, 0); opacity: 0.96; }
 }
 
-@keyframes wish-ornament-sway {
-  0%, 100% { transform: rotate(-4deg); }
-  50% { transform: rotate(4deg); }
-}
-
-.portal-ring-spin {
-  animation: portal-ring-rotate 18s linear infinite;
-}
-
-.portal-ring-spin-reverse {
-  animation: portal-ring-rotate-rev 26s linear infinite;
-}
-
 .island-levitate-a {
   animation: island-levitate-a 9.5s ease-in-out infinite;
 }
@@ -1602,10 +1579,6 @@ html.has-heart-cursor [role="button"] {
 
 .island-cloud-drift {
   animation: island-cloud-drift 13s ease-in-out infinite;
-}
-
-.wish-ornament-sway {
-  animation: wish-ornament-sway 4.4s ease-in-out infinite;
 }
 
 /* Pause decorative CSS/SVG frame animations cleanly when scrolled far outside viewport */
@@ -1666,13 +1639,10 @@ html.has-heart-cursor [role="button"] {
   .animate-flower-bloom-slow,
   .touch-star-ring,
   .touch-star-mote,
-  .portal-ring-spin,
-  .portal-ring-spin-reverse,
   .island-levitate-a,
   .island-levitate-b,
   .island-waterfall-flow,
-  .island-cloud-drift,
-  .wish-ornament-sway {
+  .island-cloud-drift {
     animation: none !important;
   }
   .dream-btn-primary::after,
