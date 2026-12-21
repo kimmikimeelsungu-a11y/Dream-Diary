@@ -39,7 +39,7 @@ export function useViewportActive<T extends Element = HTMLDivElement>(
   rootMargin = '220px 0px',
 ) {
   const ref = useRef<T | null>(null);
-  const [active, setActive] = useState(true);
+  const [active, setActive] = useState(() => typeof IntersectionObserver === 'undefined');
 
   useEffect(() => {
     const el = ref.current;

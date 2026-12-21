@@ -1591,6 +1591,47 @@ html.has-heart-cursor [role="button"] {
   animation-play-state: paused !important;
 }
 
+/* Mobile/touch stability: prevent OOM crashes & animation-section scroll lag without lowering resolution */
+@media (hover: none) and (pointer: coarse) {
+  .animate-frame-spin-slow,
+  .animate-frame-spin-medium,
+  .animate-frame-spin-gentle,
+  .animate-teddy-float,
+  .animate-crystal-butterfly-a,
+  .animate-crystal-butterfly-b,
+  .animate-imperial-butterfly-c,
+  .animate-float-a,
+  .animate-float-b,
+  .animate-float-c,
+  .animate-frame-orbit,
+  .island-levitate-a,
+  .island-levitate-b {
+    will-change: auto;
+  }
+
+  .animate-frame-energy,
+  .animate-constellation-flow,
+  .island-waterfall-flow,
+  .animate-gold-wave,
+  .animate-teddy-breathe,
+  .animate-teddy-head-tilt,
+  .animate-teddy-arm-offer,
+  .animate-teddy-wave-subtle,
+  .animate-petal-breathe,
+  .animate-flower-sparkle {
+    animation: none;
+  }
+
+  .animate-frame-orbit {
+    animation: none;
+    opacity: 0.7;
+  }
+
+  .sector-emblem-shadow {
+    filter: none;
+  }
+}
+
 /* Reduced motion compliance */
 @media (prefers-reduced-motion: reduce) {
   html {

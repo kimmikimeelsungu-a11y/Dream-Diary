@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   createCarvedStoneNormalMap,
+  disposeCanvasTexture,
   getAdaptiveQualityTier,
   isSoftwareWebGL,
   isWebGLAvailable,
@@ -480,9 +481,11 @@ export function EnchantedDoorScene({ className = '' }: EnchantedDoorSceneProps) 
 
     const scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envScene = new RoomEnvironment();
+    const envTex = pmrem.fromScene(envScene, 0.04).texture;
     scene.environment = envTex;
     scene.environmentIntensity = 0.96;
+    envScene.dispose();
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(40, w0 / h0, 0.1, 60);
@@ -1280,7 +1283,7 @@ export function EnchantedDoorScene({ className = '' }: EnchantedDoorSceneProps) 
       bfShared.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
-      textures.forEach((t) => t.dispose());
+      textures.forEach((t) => disposeCanvasTexture(t));
       envTex.dispose();
       renderer.dispose();
     };

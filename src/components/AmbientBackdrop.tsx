@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   createBlossomPetalTexture,
   createGlowSpriteTexture,
+  disposeCanvasTexture,
   getAdaptiveQualityTier,
   isSoftwareWebGL,
   isWebGLAvailable,
@@ -367,9 +368,11 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
     scene.fog = new THREE.FogExp2(0x020922, 0.022);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envScene = new RoomEnvironment();
+    const envTex = pmrem.fromScene(envScene, 0.04).texture;
     scene.environment = envTex;
     scene.environmentIntensity = 0.52;
+    envScene.dispose();
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(
@@ -1919,7 +1922,7 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       constellationGeo.dispose();
       constellationMat.dispose();
       constNodeGeo.dispose();
-      constNodeMat.map?.dispose();
+      disposeCanvasTexture(constNodeMat.map);
       constNodeMat.dispose();
       meteorGeo.dispose();
       shootingStars.forEach((s) => s.mat.dispose());
@@ -1928,7 +1931,7 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       petalGeo.dispose();
       petalMats.forEach((m) => m.dispose());
       coreMats.forEach((m) => m.dispose());
-      petalTextures.forEach((t) => t.dispose());
+      petalTextures.forEach((t) => disposeCanvasTexture(t));
       bfShared.dispose();
       envTex.dispose();
       renderer.dispose();

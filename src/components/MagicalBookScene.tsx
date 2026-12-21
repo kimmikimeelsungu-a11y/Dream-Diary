@@ -22,6 +22,7 @@ import {
   createEndpaperTexture,
   createGlowSpriteTexture,
   createPageEdgePBRSet,
+  disposeCanvasTexture,
   getAdaptiveQualityTier,
   isSoftwareWebGL,
   isWebGLAvailable,
@@ -2232,11 +2233,11 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
               trackTex(nextPlaque.roughnessMap);
               trackTex(nextPlaque.metalnessMap);
               trackTex(nextPlaque.emissiveMap);
-              prevPlaque.map.dispose();
-              prevPlaque.normalMap.dispose();
-              prevPlaque.roughnessMap.dispose();
-              prevPlaque.metalnessMap.dispose();
-              prevPlaque.emissiveMap.dispose();
+              disposeCanvasTexture(prevPlaque.map);
+              disposeCanvasTexture(prevPlaque.normalMap);
+              disposeCanvasTexture(prevPlaque.roughnessMap);
+              disposeCanvasTexture(prevPlaque.metalnessMap);
+              disposeCanvasTexture(prevPlaque.emissiveMap);
             },
             () => {
               const prevFront = frontCoverPBR;
@@ -2253,11 +2254,11 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
               trackTex(nextFront.roughnessMap);
               trackTex(nextFront.metalnessMap);
               trackTex(nextFront.emissiveMap);
-              prevFront.map.dispose();
-              prevFront.normalMap.dispose();
-              prevFront.roughnessMap.dispose();
-              prevFront.metalnessMap.dispose();
-              prevFront.emissiveMap.dispose();
+              disposeCanvasTexture(prevFront.map);
+              disposeCanvasTexture(prevFront.normalMap);
+              disposeCanvasTexture(prevFront.roughnessMap);
+              disposeCanvasTexture(prevFront.metalnessMap);
+              disposeCanvasTexture(prevFront.emissiveMap);
             },
           ];
 
@@ -2273,9 +2274,9 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
                 trackTex(newL.map);
                 trackTex(newL.normalMap);
                 trackTex(newL.emissiveMap);
-                oldL.map.dispose();
-                oldL.normalMap.dispose();
-                oldL.emissiveMap.dispose();
+                disposeCanvasTexture(oldL.map);
+                disposeCanvasTexture(oldL.normalMap);
+                disposeCanvasTexture(oldL.emissiveMap);
                 if (currentChapter === chapterIndex) applyChapterTextures(currentChapter);
               });
             }
@@ -2288,9 +2289,9 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
                 trackTex(newR.map);
                 trackTex(newR.normalMap);
                 trackTex(newR.emissiveMap);
-                oldR.map.dispose();
-                oldR.normalMap.dispose();
-                oldR.emissiveMap.dispose();
+                disposeCanvasTexture(oldR.map);
+                disposeCanvasTexture(oldR.normalMap);
+                disposeCanvasTexture(oldR.emissiveMap);
                 if (currentChapter === chapterIndex) {
                   applyChapterTextures(currentChapter);
                   turningPageMat.map = newR.map;
@@ -2801,7 +2802,7 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
         bfShared.dispose();
         for (const g of disposablesGeo) g.dispose();
         for (const m of disposablesMat) m.dispose();
-        for (const t of disposablesTex) t.dispose();
+        for (const t of disposablesTex) disposeCanvasTexture(t);
         envRT.dispose();
         if (composer) composer.dispose();
         renderer.dispose();
