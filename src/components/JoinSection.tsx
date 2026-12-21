@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { ExternalLink, Users } from 'lucide-react';
 import { DREAM_ASSETS, EXACT_COPY, EXTERNAL_LINKS } from '../data/dreamDiaryData';
@@ -19,31 +18,8 @@ interface JoinSectionProps {
 }
 
 export function JoinSection({ onInteractiveHover }: JoinSectionProps) {
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const [mountDoorScene, setMountDoorScene] = useState(false);
-
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setMountDoorScene(true);
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setMountDoorScene(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: '850px 0px' },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
   return (
     <section
-      ref={sectionRef}
       id="join"
       aria-labelledby="join-heading"
       className="relative z-10 py-14 sm:py-36 px-4 sm:px-8 scroll-mt-16 overflow-hidden"
@@ -132,7 +108,7 @@ export function JoinSection({ onInteractiveHover }: JoinSectionProps) {
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 z-10 opacity-100"
           >
-            {mountDoorScene && <EnchantedDoorScene />}
+            <EnchantedDoorScene />
           </div>
 
           {/* Delicate corner filigree framing the portal card */}

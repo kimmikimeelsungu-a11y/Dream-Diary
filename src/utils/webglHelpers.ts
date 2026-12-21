@@ -112,9 +112,6 @@ function heightCanvasToNormalTexture(
   const h = heightCanvas.height;
   const hCtx = heightCanvas.getContext('2d')!;
   const src = hCtx.getImageData(0, 0, w, h).data;
-  // Immediately release throwaway height-map bitmap memory on mobile browsers (never used after Sobel pass).
-  heightCanvas.width = 0;
-  heightCanvas.height = 0;
 
   const outCanvas = document.createElement('canvas');
   outCanvas.width = w;
@@ -161,20 +158,6 @@ function heightCanvasToNormalTexture(
   tex.anisotropy = maxAnisotropy;
   tex.needsUpdate = true;
   return tex;
-}
-
-/**
- * Fully disposes a Three.js texture and zeroes any backing HTMLCanvasElement bitmap
- * so iOS Safari and low-RAM Android browsers reclaim memory immediately instead of OOM-crashing.
- */
-export function disposeCanvasTexture(tex: THREE.Texture | null | undefined): void {
-  if (!tex) return;
-  const img = tex.image as unknown;
-  tex.dispose();
-  if (typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
-    img.width = 0;
-    img.height = 0;
-  }
 }
 
 /**

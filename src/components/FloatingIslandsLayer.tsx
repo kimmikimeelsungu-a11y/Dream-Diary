@@ -267,10 +267,6 @@ export function FloatingIslandsLayer() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // Skip per-frame fixed SVG transform mutations on touch/mobile so native momentum scroll stays 60/120fps.
-    if (window.matchMedia('(hover: none) and (pointer: coarse)').matches || window.innerWidth < 768) {
-      return;
-    }
 
     let rafId = 0;
     const speeds = [0.06, -0.05, 0.045, -0.06];
@@ -279,7 +275,7 @@ export function FloatingIslandsLayer() {
       rafId = 0;
       const y = window.scrollY;
       islandRefs.current.forEach((el, idx) => {
-        if (!el || el.offsetParent === null) return;
+        if (!el) return;
         const shift = (y * speeds[idx % speeds.length]).toFixed(1);
         el.style.transform = `translate3d(0, ${shift}px, 0)`;
       });

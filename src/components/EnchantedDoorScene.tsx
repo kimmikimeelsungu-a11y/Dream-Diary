@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   createCarvedStoneNormalMap,
-  disposeCanvasTexture,
   getAdaptiveQualityTier,
   isSoftwareWebGL,
   isWebGLAvailable,
@@ -481,11 +480,9 @@ export function EnchantedDoorScene({ className = '' }: EnchantedDoorSceneProps) 
 
     const scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envScene = new RoomEnvironment();
-    const envTex = pmrem.fromScene(envScene, 0.04).texture;
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
     scene.environmentIntensity = 0.96;
-    envScene.dispose();
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(40, w0 / h0, 0.1, 60);
@@ -1064,38 +1061,19 @@ export function EnchantedDoorScene({ className = '' }: EnchantedDoorSceneProps) 
     let disposed = false;
     let elapsed = 0;
 
-    let isMobileScrolling = false;
-    let mobileScrollIdleTimer = 0;
-    const onScroll = () => {
-      updateScrollTarget();
-      if (tier !== 'mobile') return;
-      if (!isMobileScrolling) {
-        isMobileScrolling = true;
-        stopLoop();
-      }
-      window.clearTimeout(mobileScrollIdleTimer);
-      mobileScrollIdleTimer = window.setTimeout(() => {
-        isMobileScrolling = false;
-        if (!disposed && visible && !tabHidden && !lost) {
-          last = performance.now();
-          updateScrollTarget();
-          scheduleNext();
-        }
-      }, 125);
-    };
-
     const onPointer = (e: PointerEvent) => {
       if (e.pointerType === 'touch' || !visible || tabHidden) return;
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
     };
     window.addEventListener('pointermove', onPointer, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('scroll', updateScrollTarget, { passive: true });
 
     const update = (dt: number) => {
       const ms = prefersReducedMotion ? 0.16 : 1;
       elapsed += dt;
 
+      updateScrollTarget();
       // Weighted majestic exponential damping for door swing
       currentOpen = THREE.MathUtils.damp(currentOpen, targetOpen, prefersReducedMotion ? 10 : 4.2, dt);
 
@@ -1215,7 +1193,7 @@ export function EnchantedDoorScene({ className = '' }: EnchantedDoorSceneProps) 
 
     const scheduleNext = () => {
       stopLoop();
-      if (disposed || !visible || tabHidden || lost || isMobileScrolling) return;
+      if (disposed || !visible || tabHidden || lost) return;
       if (isSoftwareGl) {
         scheduleAfterDraw(renderer, tick, (id) => {
           timerId = id;
@@ -1226,7 +1204,7 @@ export function EnchantedDoorScene({ className = '' }: EnchantedDoorSceneProps) 
     };
 
     const tick = () => {
-      if (disposed || !visible || tabHidden || lost || isMobileScrolling) {
+      if (disposed || !visible || tabHidden || lost) {
         stopLoop();
         return;
       }
@@ -1291,10 +1269,9 @@ export function EnchantedDoorScene({ className = '' }: EnchantedDoorSceneProps) 
 
     return () => {
       disposed = true;
-      window.clearTimeout(mobileScrollIdleTimer);
       stopLoop();
       window.removeEventListener('pointermove', onPointer);
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', updateScrollTarget);
       document.removeEventListener('visibilitychange', onVisibility);
       ro.disconnect();
       io.disconnect();
@@ -1303,7 +1280,7 @@ export function EnchantedDoorScene({ className = '' }: EnchantedDoorSceneProps) 
       bfShared.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
-      textures.forEach((t) => disposeCanvasTexture(t));
+      textures.forEach((t) => t.dispose());
       envTex.dispose();
       renderer.dispose();
     };

@@ -4,7 +4,6 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   createBlossomPetalTexture,
   createGlowSpriteTexture,
-  disposeCanvasTexture,
   getAdaptiveQualityTier,
   isSoftwareWebGL,
   isWebGLAvailable,
@@ -368,11 +367,9 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
     scene.fog = new THREE.FogExp2(0x020922, 0.022);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envScene = new RoomEnvironment();
-    const envTex = pmrem.fromScene(envScene, 0.04).texture;
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
     scene.environmentIntensity = 0.52;
-    envScene.dispose();
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(
@@ -1595,25 +1592,8 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       pointerTarget.y = -(e.clientY / window.innerHeight - 0.5) * 2;
     };
 
-    let isScrolling = false;
-    let scrollIdleTimer = 0;
     const onScroll = () => {
       scrollTarget = Math.max(0, Math.min(1, window.scrollY / cachedMaxScroll));
-      if (isMobile) {
-        if (!isScrolling) {
-          isScrolling = true;
-          cancelAnimationFrame(frameId);
-          frameId = 0;
-        }
-        window.clearTimeout(scrollIdleTimer);
-        scrollIdleTimer = window.setTimeout(() => {
-          isScrolling = false;
-          if (!disposed && !tabHidden && !contextLost) {
-            lastTs = performance.now();
-            scheduleNext();
-          }
-        }, 125);
-      }
     };
     onScroll();
 
@@ -1653,7 +1633,7 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       window.clearTimeout(timerId);
       frameId = 0;
       timerId = 0;
-      if (disposed || tabHidden || contextLost || (isMobile && isScrolling)) return;
+      if (disposed || tabHidden || contextLost) return;
       if (isSoft) {
         scheduleAfterDraw(renderer, tick, (id) => {
           timerId = id;
@@ -1663,20 +1643,12 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       }
     };
 
-    let lastRenderTs = 0;
     const tick = () => {
       if (disposed || tabHidden || contextLost) return;
-      if (isMobile && isScrolling) return;
 
       const now = performance.now();
-      // Keep full native resolution & shaders while pacing background cosmos at steady 30fps on mobile.
-      if (isMobile && lastRenderTs > 0 && now - lastRenderTs < 32) {
-        scheduleNext();
-        return;
-      }
       const dt = Math.min((now - lastTs) / 1000, 0.06);
       lastTs = now;
-      lastRenderTs = now;
 
       // Skip GPU work when paused externally
       if (pausedRef.current) {
@@ -1883,28 +1855,15 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    if (isMobile) {
-      // Let hero typography and buttons paint cleanly before compiling 15+ WebGL shaders.
-      frameId = requestAnimationFrame(() => {
-        if (disposed || tabHidden || contextLost) return;
-        if (!isSoft) {
-          renderer.compile(scene, camera);
-        }
-        lastTs = performance.now();
-        tick();
-      });
-    } else {
-      if (!isSoft) {
-        renderer.compile(scene, camera);
-      }
-      tick();
+    if (!isSoft) {
+      renderer.compile(scene, camera);
     }
+    tick();
 
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
       window.clearTimeout(timerId);
-      window.clearTimeout(scrollIdleTimer);
       docRo.disconnect();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onPointerMove);
@@ -1927,7 +1886,7 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       constellationGeo.dispose();
       constellationMat.dispose();
       constNodeGeo.dispose();
-      disposeCanvasTexture(constNodeMat.map);
+      constNodeMat.map?.dispose();
       constNodeMat.dispose();
       meteorGeo.dispose();
       shootingStars.forEach((s) => s.mat.dispose());
@@ -1936,7 +1895,7 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       petalGeo.dispose();
       petalMats.forEach((m) => m.dispose());
       coreMats.forEach((m) => m.dispose());
-      petalTextures.forEach((t) => disposeCanvasTexture(t));
+      petalTextures.forEach((t) => t.dispose());
       bfShared.dispose();
       envTex.dispose();
       renderer.dispose();
@@ -1974,7 +1933,6 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       ref={mountRef}
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#010618]"
-      style={{ contain: 'strict', transform: 'translate3d(0, 0, 0)' }}
     />
   );
 }

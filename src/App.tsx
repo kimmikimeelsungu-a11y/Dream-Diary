@@ -36,7 +36,6 @@ export default function App() {
         <div
           aria-hidden="true"
           className="cinematic-vignette pointer-events-none fixed inset-0 z-[1]"
-          style={{ contain: 'strict', transform: 'translate3d(0, 0, 0)' }}
         />
 
         {/* Desktop Celestial Magic Wand & Crystal Heart Cursor (disabled on touch/mobile) */}

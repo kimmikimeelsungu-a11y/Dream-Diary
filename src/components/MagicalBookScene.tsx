@@ -22,7 +22,6 @@ import {
   createEndpaperTexture,
   createGlowSpriteTexture,
   createPageEdgePBRSet,
-  disposeCanvasTexture,
   getAdaptiveQualityTier,
   isSoftwareWebGL,
   isWebGLAvailable,
@@ -563,10 +562,6 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
       if (shadowsEnabled) {
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        if (tier === 'mobile') {
-          renderer.shadowMap.autoUpdate = false;
-          renderer.shadowMap.needsUpdate = true;
-        }
       }
 
       const initW = Math.max(1, container.clientWidth);
@@ -775,36 +770,21 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
       trackTex(edgePBR.map);
       trackTex(edgePBR.normalMap);
 
-      // Build Chapter 0 immediately so the Hero book paints fast at FULL 1024x1360 resolution.
-      // Chapters 1 & 2 are pre-rendered in quiet background slices (and on-demand if clicked early).
-      const leftChapters: Array<BookPagePBRSet | null> = new Array(CHAPTER_COUNT).fill(null);
-      const rightChapters: Array<BookPagePBRSet | null> = new Array(CHAPTER_COUNT).fill(null);
-      const ensureLeftChapter = (idx: number): BookPagePBRSet => {
-        const c = ((idx % CHAPTER_COUNT) + CHAPTER_COUNT) % CHAPTER_COUNT;
-        let set = leftChapters[c];
-        if (!set) {
-          set = createBookPagePBRSet('left', maxAniso, c * 17, c);
-          leftChapters[c] = set;
-          trackTex(set.map);
-          trackTex(set.normalMap);
-          trackTex(set.emissiveMap);
-        }
-        return set;
-      };
-      const ensureRightChapter = (idx: number): BookPagePBRSet => {
-        const c = ((idx % CHAPTER_COUNT) + CHAPTER_COUNT) % CHAPTER_COUNT;
-        let set = rightChapters[c];
-        if (!set) {
-          set = createBookPagePBRSet('right', maxAniso, c * 17 + 7, c);
-          rightChapters[c] = set;
-          trackTex(set.map);
-          trackTex(set.normalMap);
-          trackTex(set.emissiveMap);
-        }
-        return set;
-      };
-      const initialLeft = ensureLeftChapter(0);
-      const initialRight = ensureRightChapter(0);
+      // 3 distinct pre-rendered illuminated diary chapters
+      const leftChapters: BookPagePBRSet[] = [];
+      const rightChapters: BookPagePBRSet[] = [];
+      for (let c = 0; c < CHAPTER_COUNT; c++) {
+        const lSet = createBookPagePBRSet('left', maxAniso, c * 17, c);
+        const rSet = createBookPagePBRSet('right', maxAniso, c * 17 + 7, c);
+        leftChapters.push(lSet);
+        rightChapters.push(rSet);
+        trackTex(lSet.map);
+        trackTex(lSet.normalMap);
+        trackTex(lSet.emissiveMap);
+        trackTex(rSet.map);
+        trackTex(rSet.normalMap);
+        trackTex(rSet.emissiveMap);
+      }
 
       // -----------------------------------------------------------------------
       // Shared Physically Based Materials
@@ -951,13 +931,13 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
 
       const rightPageMat = trackMat(
         new THREE.MeshPhysicalMaterial({
-          map: initialRight.map,
-          normalMap: initialRight.normalMap,
+          map: rightChapters[0].map,
+          normalMap: rightChapters[0].normalMap,
           normalScale: new THREE.Vector2(0.5, 0.5),
           roughness: 0.89,
           metalness: 0.02,
           emissive: new THREE.Color(0xffffff),
-          emissiveMap: initialRight.emissiveMap,
+          emissiveMap: rightChapters[0].emissiveMap,
           emissiveIntensity: 0.08,
           sheen: 0.14,
           sheenRoughness: 0.85,
@@ -967,13 +947,13 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
 
       const leftPageMat = trackMat(
         new THREE.MeshPhysicalMaterial({
-          map: initialLeft.map,
-          normalMap: initialLeft.normalMap,
+          map: leftChapters[0].map,
+          normalMap: leftChapters[0].normalMap,
           normalScale: new THREE.Vector2(0.5, 0.5),
           roughness: 0.89,
           metalness: 0.02,
           emissive: new THREE.Color(0xffffff),
-          emissiveMap: initialLeft.emissiveMap,
+          emissiveMap: leftChapters[0].emissiveMap,
           emissiveIntensity: 0.08,
           sheen: 0.14,
           sheenRoughness: 0.85,
@@ -983,13 +963,13 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
 
       const turningPageMat = trackMat(
         new THREE.MeshPhysicalMaterial({
-          map: initialRight.map,
-          normalMap: initialRight.normalMap,
+          map: rightChapters[0].map,
+          normalMap: rightChapters[0].normalMap,
           normalScale: new THREE.Vector2(0.45, 0.45),
           roughness: 0.86,
           metalness: 0.02,
           emissive: new THREE.Color(0xfff4de),
-          emissiveMap: initialRight.emissiveMap,
+          emissiveMap: rightChapters[0].emissiveMap,
           emissiveIntensity: 0.08,
           sheen: 0.18,
           sheenColor: new THREE.Color(0xd2f4ff),
@@ -1914,8 +1894,8 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
 
       const applyChapterTextures = (chapterIdx: number) => {
         const idx = ((chapterIdx % CHAPTER_COUNT) + CHAPTER_COUNT) % CHAPTER_COUNT;
-        const lSet = ensureLeftChapter(idx);
-        const rSet = ensureRightChapter(idx);
+        const lSet = leftChapters[idx];
+        const rSet = rightChapters[idx];
         leftPageMat.map = lSet.map;
         leftPageMat.normalMap = lSet.normalMap;
         leftPageMat.emissiveMap = lSet.emissiveMap;
@@ -1947,7 +1927,7 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
         slot.direction = direction;
         slot.mesh.visible = true;
         if (chapterPreview !== undefined) {
-          const pSet = ensureRightChapter(chapterPreview % CHAPTER_COUNT);
+          const pSet = rightChapters[chapterPreview % CHAPTER_COUNT];
           turningPageMat.map = pSet.map;
           turningPageMat.normalMap = pSet.normalMap;
           turningPageMat.emissiveMap = pSet.emissiveMap;
@@ -1973,7 +1953,7 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
         const nextChap = (currentChapter + 1) % CHAPTER_COUNT;
         launchPageSlot(TURN_DURATION, true, 1, currentChapter);
         // Pre-show the upcoming right page right behind the lifting sheet for true realism!
-        const nextRight = ensureRightChapter(nextChap);
+        const nextRight = rightChapters[nextChap];
         rightPageMat.map = nextRight.map;
         rightPageMat.normalMap = nextRight.normalMap;
         rightPageMat.emissiveMap = nextRight.emissiveMap;
@@ -2082,31 +2062,11 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
         }
       };
 
-      let isMobileScrolling = false;
-      let mobileScrollIdleTimer = 0;
-      const onScrollInvalidate = () => {
-        invalidateRect();
-        if (tier !== 'mobile') return;
-        if (!isMobileScrolling) {
-          isMobileScrolling = true;
-          cancelAnimationFrame(frameId);
-          frameId = 0;
-        }
-        window.clearTimeout(mobileScrollIdleTimer);
-        mobileScrollIdleTimer = window.setTimeout(() => {
-          isMobileScrolling = false;
-          if (!disposed && !tabHidden && inViewport && !contextLost) {
-            lastTs = performance.now();
-            scheduleNext();
-          }
-        }, 125);
-      };
-
       domEl.addEventListener('pointermove', onPointerMove, { passive: true });
       domEl.addEventListener('pointerleave', onPointerLeave, { passive: true });
       domEl.addEventListener('pointerdown', onPointerDown, { passive: true });
       domEl.addEventListener('pointerup', onPointerUp, { passive: true });
-      window.addEventListener('scroll', onScrollInvalidate, { passive: true });
+      window.addEventListener('scroll', invalidateRect, { passive: true });
 
       // Resize observer for crisp responsiveness on desktop, tablet & mobile
       const ro = new ResizeObserver(() => {
@@ -2211,26 +2171,6 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
       let elapsed = 0;
 
       let fontRefreshTimer = 0;
-      let chapterWarmTimer = 0;
-      let shadowFrameCount = 0;
-
-      // Quietly pre-render remaining chapters 1 & 2 one page at a time after first paint
-      const warmQueue: Array<() => void> = [];
-      for (let c = 1; c < CHAPTER_COUNT; c++) {
-        const chapterIndex = c;
-        warmQueue.push(() => ensureLeftChapter(chapterIndex));
-        warmQueue.push(() => ensureRightChapter(chapterIndex));
-      }
-      const scheduleWarmStep = (delayMs: number) => {
-        if (disposed || warmQueue.length === 0) return;
-        chapterWarmTimer = window.setTimeout(() => {
-          if (disposed) return;
-          const next = warmQueue.shift();
-          next?.();
-          scheduleWarmStep(tier === 'mobile' ? 220 : 90);
-        }, delayMs);
-      };
-      scheduleWarmStep(tier === 'mobile' ? 950 : 380);
 
       // Explicitly load display fonts used only on WebGL canvases (browsers defer unused @font-face rules)
       if (typeof document !== 'undefined' && 'fonts' in document) {
@@ -2253,11 +2193,11 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
               trackTex(nextPlaque.roughnessMap);
               trackTex(nextPlaque.metalnessMap);
               trackTex(nextPlaque.emissiveMap);
-              disposeCanvasTexture(prevPlaque.map);
-              disposeCanvasTexture(prevPlaque.normalMap);
-              disposeCanvasTexture(prevPlaque.roughnessMap);
-              disposeCanvasTexture(prevPlaque.metalnessMap);
-              disposeCanvasTexture(prevPlaque.emissiveMap);
+              prevPlaque.map.dispose();
+              prevPlaque.normalMap.dispose();
+              prevPlaque.roughnessMap.dispose();
+              prevPlaque.metalnessMap.dispose();
+              prevPlaque.emissiveMap.dispose();
             },
             () => {
               const prevFront = frontCoverPBR;
@@ -2274,53 +2214,46 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
               trackTex(nextFront.roughnessMap);
               trackTex(nextFront.metalnessMap);
               trackTex(nextFront.emissiveMap);
-              disposeCanvasTexture(prevFront.map);
-              disposeCanvasTexture(prevFront.normalMap);
-              disposeCanvasTexture(prevFront.roughnessMap);
-              disposeCanvasTexture(prevFront.metalnessMap);
-              disposeCanvasTexture(prevFront.emissiveMap);
+              prevFront.map.dispose();
+              prevFront.normalMap.dispose();
+              prevFront.roughnessMap.dispose();
+              prevFront.metalnessMap.dispose();
+              prevFront.emissiveMap.dispose();
             },
           ];
 
-          // Only refresh chapters that have already been generated (unbuilt ones automatically use loaded fonts).
           for (let c = 0; c < CHAPTER_COUNT; c++) {
             const chapterIndex = c;
-            if (leftChapters[chapterIndex]) {
-              tasks.push(() => {
-                const oldL = leftChapters[chapterIndex];
-                if (!oldL) return;
-                const newL = createBookPagePBRSet('left', maxAniso, chapterIndex * 17, chapterIndex);
-                leftChapters[chapterIndex] = newL;
-                trackTex(newL.map);
-                trackTex(newL.normalMap);
-                trackTex(newL.emissiveMap);
-                disposeCanvasTexture(oldL.map);
-                disposeCanvasTexture(oldL.normalMap);
-                disposeCanvasTexture(oldL.emissiveMap);
-                if (currentChapter === chapterIndex) applyChapterTextures(currentChapter);
-              });
-            }
-            if (rightChapters[chapterIndex]) {
-              tasks.push(() => {
-                const oldR = rightChapters[chapterIndex];
-                if (!oldR) return;
-                const newR = createBookPagePBRSet('right', maxAniso, chapterIndex * 17 + 7, chapterIndex);
-                rightChapters[chapterIndex] = newR;
-                trackTex(newR.map);
-                trackTex(newR.normalMap);
-                trackTex(newR.emissiveMap);
-                disposeCanvasTexture(oldR.map);
-                disposeCanvasTexture(oldR.normalMap);
-                disposeCanvasTexture(oldR.emissiveMap);
-                if (currentChapter === chapterIndex) {
-                  applyChapterTextures(currentChapter);
-                  turningPageMat.map = newR.map;
-                  turningPageMat.normalMap = newR.normalMap;
-                  turningPageMat.emissiveMap = newR.emissiveMap;
-                  turningPageMat.needsUpdate = true;
-                }
-              });
-            }
+            tasks.push(() => {
+              const oldL = leftChapters[chapterIndex];
+              const newL = createBookPagePBRSet('left', maxAniso, chapterIndex * 17, chapterIndex);
+              leftChapters[chapterIndex] = newL;
+              trackTex(newL.map);
+              trackTex(newL.normalMap);
+              trackTex(newL.emissiveMap);
+              oldL.map.dispose();
+              oldL.normalMap.dispose();
+              oldL.emissiveMap.dispose();
+              if (currentChapter === chapterIndex) applyChapterTextures(currentChapter);
+            });
+            tasks.push(() => {
+              const oldR = rightChapters[chapterIndex];
+              const newR = createBookPagePBRSet('right', maxAniso, chapterIndex * 17 + 7, chapterIndex);
+              rightChapters[chapterIndex] = newR;
+              trackTex(newR.map);
+              trackTex(newR.normalMap);
+              trackTex(newR.emissiveMap);
+              oldR.map.dispose();
+              oldR.normalMap.dispose();
+              oldR.emissiveMap.dispose();
+              if (currentChapter === chapterIndex) {
+                applyChapterTextures(currentChapter);
+                turningPageMat.map = newR.map;
+                turningPageMat.normalMap = newR.normalMap;
+                turningPageMat.emissiveMap = newR.emissiveMap;
+                turningPageMat.needsUpdate = true;
+              }
+            });
           }
 
           let step = 0;
@@ -2328,8 +2261,7 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
             if (disposed || step >= tasks.length) return;
             tasks[step++]();
             if (step < tasks.length) {
-              // Yield gently between heavy 1024x1360 rebuilds so mobile touch-scrolling never stutters.
-              fontRefreshTimer = window.setTimeout(runNext, tier === 'mobile' ? 95 : 16);
+              fontRefreshTimer = requestAnimationFrame(runNext);
             }
           };
           runNext();
@@ -2352,7 +2284,7 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
         window.clearTimeout(timerId);
         frameId = 0;
         timerId = 0;
-        if (disposed || tabHidden || !inViewport || contextLost || isMobileScrolling) return;
+        if (disposed || tabHidden || !inViewport || contextLost) return;
         if (isSoft) {
           scheduleAfterDraw(renderer, tick, (id) => {
             timerId = id;
@@ -2363,7 +2295,7 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
       };
 
       const tick = () => {
-        if (disposed || tabHidden || !inViewport || contextLost || isMobileScrolling) return;
+        if (disposed || tabHidden || !inViewport || contextLost) return;
 
         const now = performance.now();
         const dt = Math.min((now - lastTs) / 1000, 0.055);
@@ -2618,7 +2550,7 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
             slot.didSwap = true;
             currentChapter = (currentChapter + 1) % CHAPTER_COUNT;
             // Update left resting page right as the sheet lands toward the left half
-            const nextLeft = ensureLeftChapter(currentChapter);
+            const nextLeft = leftChapters[currentChapter];
             leftPageMat.map = nextLeft.map;
             leftPageMat.normalMap = nextLeft.normalMap;
             leftPageMat.emissiveMap = nextLeft.emissiveMap;
@@ -2770,14 +2702,6 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
           updateButterflyProximityLight(ob.bf, glowAmt, _tint, 0.28);
         }
 
-        if (shadowsEnabled && tier === 'mobile') {
-          shadowFrameCount++;
-          const isAnimatingBook = bookState !== 'closed' && bookState !== 'open';
-          if (isAnimatingBook || anyTurnActive || (shadowFrameCount & 1) === 0) {
-            renderer.shadowMap.needsUpdate = true;
-          }
-        }
-
         if (composer) {
           composer.render();
         } else {
@@ -2805,11 +2729,9 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
       return () => {
         disposed = true;
         cancelAnimationFrame(frameId);
-        window.clearTimeout(fontRefreshTimer);
-        window.clearTimeout(chapterWarmTimer);
-        window.clearTimeout(mobileScrollIdleTimer);
+        cancelAnimationFrame(fontRefreshTimer);
         window.clearTimeout(timerId);
-        window.removeEventListener('scroll', onScrollInvalidate);
+        window.removeEventListener('scroll', invalidateRect);
         ro.disconnect();
         io.disconnect();
         document.removeEventListener('visibilitychange', onVisibility);
@@ -2823,7 +2745,7 @@ export const MagicalBookScene = forwardRef<MagicalBookHandle, MagicalBookScenePr
         bfShared.dispose();
         for (const g of disposablesGeo) g.dispose();
         for (const m of disposablesMat) m.dispose();
-        for (const t of disposablesTex) disposeCanvasTexture(t);
+        for (const t of disposablesTex) t.dispose();
         envRT.dispose();
         if (composer) composer.dispose();
         renderer.dispose();

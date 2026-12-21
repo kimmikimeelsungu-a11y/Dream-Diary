@@ -147,7 +147,7 @@ export function SectorEmblem3D({
           />
 
           {/* Sculpted Bespoke 3D Metallic-Crystal Emblem per Sector */}
-          <g filter={`url(#${shadowId})`} className="sector-emblem-shadow">
+          <g filter={`url(#${shadowId})`}>
             {kind === 'feather' && (
               <>
                 {/* Crystal quill feather with central metallic spine & luminous ink droplet */}
