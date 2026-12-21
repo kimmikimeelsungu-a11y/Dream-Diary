@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { MotionConfig } from 'motion/react';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
 import { FloatingIslandsLayer } from './components/FloatingIslandsLayer';
 import { HeartCursor } from './components/HeartCursor';
 import { TouchStarlightBurst } from './components/TouchStarlightBurst';
+import { BackgroundMusic } from './components/BackgroundMusic';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { WelcomeSection } from './components/WelcomeSection';
@@ -12,44 +13,19 @@ import { SectorsSection } from './components/SectorsSection';
 import { ClosingSection } from './components/ClosingSection';
 import { JoinSection } from './components/JoinSection';
 import { Footer } from './components/Footer';
-import { SoundToggle } from './components/SoundToggle';
-import { ambientAudio } from './utils/ambientAudio';
 import { attachGlossyButtonRipples } from './utils/buttonRipple';
 
 export default function App() {
-  const [audioEnabled, setAudioEnabled] = useState<boolean>(false);
-
   useEffect(() => {
     return attachGlossyButtonRipples();
-  }, []);
-
-  const handleToggleAudio = useCallback(() => {
-    const next = !ambientAudio.isEnabled();
-    const active = ambientAudio.setEnabled(next);
-    setAudioEnabled(active);
-  }, []);
-
-  const handleInteractiveHover = useCallback(() => {
-    if (ambientAudio.isEnabled()) {
-      ambientAudio.playFlourish('hover');
-    }
-  }, []);
-
-  const handleBookOpenStart = useCallback(() => {
-    if (ambientAudio.isEnabled()) {
-      ambientAudio.playFlourish('enter');
-    }
-  }, []);
-
-  const handleBookPageTurn = useCallback(() => {
-    if (ambientAudio.isEnabled()) {
-      ambientAudio.playFlourish('open');
-    }
   }, []);
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-screen bg-[#020B25] text-[#F5FAFF] overflow-x-clip">
+        {/* Continuous Hidden Background Music (no on/off control) */}
+        <BackgroundMusic />
+
         {/* Global Live 3D Nighttime Magical Environment */}
         <AmbientBackdrop />
 
@@ -69,27 +45,20 @@ export default function App() {
         <TouchStarlightBurst />
 
         {/* Sticky Glass Navigation Bar */}
-        <Navbar onInteractiveHover={handleInteractiveHover} />
+        <Navbar />
 
         {/* Main Vertical Dream World Experience */}
         <main>
-          <HeroSection
-            onInteractiveHover={handleInteractiveHover}
-            onBookOpenStart={handleBookOpenStart}
-            onBookPageTurn={handleBookPageTurn}
-          />
+          <HeroSection />
           <WelcomeSection />
-          <AdminTeamSection onInteractiveHover={handleInteractiveHover} />
-          <SectorsSection onInteractiveHover={handleInteractiveHover} />
+          <AdminTeamSection />
+          <SectorsSection />
           <ClosingSection />
-          <JoinSection onInteractiveHover={handleInteractiveHover} />
+          <JoinSection />
         </main>
 
         {/* Cinematic Footer */}
-        <Footer onInteractiveHover={handleInteractiveHover} />
-
-        {/* Quiet Floating Opt-In Ambient Chime Toggle */}
-        <SoundToggle enabled={audioEnabled} onToggle={handleToggleAudio} />
+        <Footer />
       </div>
     </MotionConfig>
   );
