@@ -275,7 +275,7 @@ export function FloatingIslandsLayer() {
       rafId = 0;
       const y = window.scrollY;
       islandRefs.current.forEach((el, idx) => {
-        if (!el) return;
+        if (!el || el.offsetParent === null) return;
         const shift = (y * speeds[idx % speeds.length]).toFixed(1);
         el.style.transform = `translate3d(0, ${shift}px, 0)`;
       });

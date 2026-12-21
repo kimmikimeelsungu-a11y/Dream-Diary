@@ -1592,8 +1592,17 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       pointerTarget.y = -(e.clientY / window.innerHeight - 0.5) * 2;
     };
 
+    let isScrolling = false;
+    let scrollIdleTimer = 0;
     const onScroll = () => {
       scrollTarget = Math.max(0, Math.min(1, window.scrollY / cachedMaxScroll));
+      if (isMobile) {
+        isScrolling = true;
+        window.clearTimeout(scrollIdleTimer);
+        scrollIdleTimer = window.setTimeout(() => {
+          isScrolling = false;
+        }, 140);
+      }
     };
     onScroll();
 
@@ -1643,12 +1652,23 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
       }
     };
 
+    let lastRenderTs = 0;
     const tick = () => {
       if (disposed || tabHidden || contextLost) return;
 
       const now = performance.now();
+      // Pace background cosmos at steady 30fps on mobile (24fps while scrolling)
+      // to keep FULL native resolution & shaders while cutting GPU contention in half.
+      if (isMobile && lastRenderTs > 0) {
+        const minInterval = isScrolling ? 42 : 31;
+        if (now - lastRenderTs < minInterval) {
+          scheduleNext();
+          return;
+        }
+      }
       const dt = Math.min((now - lastTs) / 1000, 0.06);
       lastTs = now;
+      lastRenderTs = now;
 
       // Skip GPU work when paused externally
       if (pausedRef.current) {
@@ -1855,15 +1875,28 @@ export function AmbientBackdrop({ paused = false }: AmbientBackdropProps) {
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    if (!isSoft) {
-      renderer.compile(scene, camera);
+    if (isMobile) {
+      // Let hero typography and buttons paint cleanly before compiling 15+ WebGL shaders.
+      frameId = requestAnimationFrame(() => {
+        if (disposed || tabHidden || contextLost) return;
+        if (!isSoft) {
+          renderer.compile(scene, camera);
+        }
+        lastTs = performance.now();
+        tick();
+      });
+    } else {
+      if (!isSoft) {
+        renderer.compile(scene, camera);
+      }
+      tick();
     }
-    tick();
 
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
       window.clearTimeout(timerId);
+      window.clearTimeout(scrollIdleTimer);
       docRo.disconnect();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onPointerMove);

@@ -109,7 +109,7 @@ export function BackgroundMusic() {
       src={BACKGROUND_TRACK_SRC}
       autoPlay
       loop
-      preload="auto"
+      preload="metadata"
       playsInline
       aria-hidden="true"
       className="hidden"
