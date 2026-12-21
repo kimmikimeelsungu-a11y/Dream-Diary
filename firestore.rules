@@ -1,0 +1,208 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'maharobhossain71@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ---------- Blueprint Validators (synced with firebase-blueprint.json) ----------
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'addedAt', 'addedByUid'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'addedAt', 'addedByUid'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role == 'admin'
+        && data.addedAt is timestamp
+        && data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128
+        && data.addedByUid.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMemory(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'imageUrl', 'memoryDate',
+          'published', 'accentTone', 'authorUid', 'authorName',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'imageUrl', 'memoryDate',
+          'published', 'accentTone', 'authorUid', 'authorName',
+          'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
+        && data.description is string && data.description.size() >= 4 && data.description.size() <= 420
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 600
+        && data.imageUrl.matches('^(https://|/assets/|/src/assets/)[a-zA-Z0-9._~:/?#\\[\\]@!$&\'()*+,;=%\\-]+$')
+        && data.memoryDate is string && data.memoryDate.size() == 10
+        && data.memoryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.published is bool
+        && data.accentTone in ['cyan', 'amethyst', 'gold', 'rose']
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.authorUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWishCreate(data, wishId) {
+      return data.keys().hasAll([
+          'message', 'displayName', 'ornamentColor', 'status', 'wishKey', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'message', 'displayName', 'ornamentColor', 'status', 'wishKey', 'createdAt'
+        ])
+        && data.message is string && data.message.size() >= 6 && data.message.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 28
+        && data.ornamentColor in ['gold', 'cyan', 'amethyst', 'rose']
+        && data.status == 'pending'
+        && data.wishKey is string && data.wishKey.size() >= 16 && data.wishKey.size() <= 64
+        && data.wishKey.matches('^[a-f0-9]+$')
+        && wishId == ('w_' + data.wishKey)
+        && data.createdAt == request.time;
+    }
+
+    function isValidWishUpdate(data) {
+      return data.keys().hasAll([
+          'message', 'displayName', 'ornamentColor', 'status', 'wishKey', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'message', 'displayName', 'ornamentColor', 'status', 'wishKey', 'createdAt', 'approvedAt'
+        ])
+        && data.message is string && data.message.size() >= 6 && data.message.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 28
+        && data.ornamentColor in ['gold', 'cyan', 'amethyst', 'rose']
+        && data.status in ['pending', 'approved']
+        && data.wishKey is string && data.wishKey.size() >= 16 && data.wishKey.size() <= 64
+        && data.wishKey.matches('^[a-f0-9]+$')
+        && data.createdAt is timestamp
+        && (!('approvedAt' in data) || data.approvedAt is timestamp);
+    }
+
+    function isValidWishRateLimit(data, uid) {
+      return data.keys().hasAll(['uid', 'lastWishAt', 'lastWishKey'])
+        && data.keys().hasOnly(['uid', 'lastWishAt', 'lastWishKey'])
+        && data.uid == uid
+        && data.lastWishAt == request.time
+        && data.lastWishKey is string && data.lastWishKey.size() >= 16 && data.lastWishKey.size() <= 64
+        && data.lastWishKey.matches('^[a-f0-9]+$');
+    }
+
+    // ---------- /admins/{uid} ----------
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isVerifiedUser()
+        && isValidAdminUser(incoming())
+        && incoming().addedByUid == request.auth.uid
+        && incoming().addedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(uid) && isVerifiedUser()
+        && isValidAdminUser(incoming())
+        && incoming().addedByUid == existing().addedByUid
+        && incoming().addedAt == existing().addedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role'])
+        && isAdmin();
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // ---------- /memories/{memoryId} ----------
+    match /memories/{memoryId} {
+      allow get: if isValidId(memoryId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(memoryId)
+        && isValidMemory(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(memoryId)
+        && isValidMemory(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'imageUrl', 'memoryDate',
+          'published', 'accentTone', 'authorName', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(memoryId) && isAdmin();
+    }
+
+    // ---------- /wishes/{wishId} (Public-safe, Zero PII) ----------
+    match /wishes/{wishId} {
+      allow get: if isValidId(wishId) && (existing().status == 'approved' || isAdmin());
+      allow list: if existing().status == 'approved' || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(wishId)
+        && isValidWishCreate(incoming(), wishId)
+        && existsAfter(/databases/$(database)/documents/wishLimits/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/wishLimits/$(request.auth.uid)).data.lastWishKey == incoming().wishKey
+        && getAfter(/databases/$(database)/documents/wishLimits/$(request.auth.uid)).data.lastWishAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(wishId)
+        && isValidWishUpdate(incoming())
+        && incoming().wishKey == existing().wishKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedAt', 'ornamentColor'])
+        && (incoming().status != 'approved' || incoming().approvedAt == request.time)
+        && isAdmin();
+      allow delete: if isValidId(wishId) && isAdmin();
+    }
+
+    // ---------- /wishLimits/{uid} (Private Spam & Cooldown Guard) ----------
+    match /wishLimits/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser() && (request.auth.uid == uid || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(uid)
+        && isVerifiedUser()
+        && request.auth.uid == uid
+        && isValidWishRateLimit(incoming(), uid)
+        && existsAfter(/databases/$(database)/documents/wishes/$(('w_' + incoming().lastWishKey)));
+      allow update: if isValidId(uid)
+        && isVerifiedUser()
+        && request.auth.uid == uid
+        && isValidWishRateLimit(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().lastWishKey != existing().lastWishKey
+        && incoming().lastWishAt > existing().lastWishAt + duration.value(30, 's')
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastWishAt', 'lastWishKey'])
+        && existsAfter(/databases/$(database)/documents/wishes/$(('w_' + incoming().lastWishKey)));
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+  }
+}

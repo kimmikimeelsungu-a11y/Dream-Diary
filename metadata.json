@@ -1,0 +1,8 @@
+{
+  "name": "DREAM DIARY",
+  "description": "A magical 3D interactive fantasy website for the DREAM DIARY creative community — where every dream has a story.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

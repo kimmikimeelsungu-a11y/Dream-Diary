@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator record controlling Memory Garden and Wish Tree moderation.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Verified Google account email address of the administrator."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display label for the administrator."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Role identifier restricted strictly to admin."
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who granted access."
+        }
+      },
+      "required": ["email", "displayName", "role", "addedAt", "addedByUid"]
+    },
+    "Memory": {
+      "title": "Memory",
+      "description": "Community memory displayed in the Memory Garden.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Memory headline."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 420,
+          "description": "Short narrative description of the memory."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "pattern": "^(https://|\\/assets\\/|\\/src\\/assets\\/)[a-zA-Z0-9._~:/?#\\[\\]@!$&'()*+,;=%\\-]+$",
+          "description": "HTTPS photograph URL or local bundled /assets/ image path."
+        },
+        "memoryDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Date of the memory in YYYY-MM-DD format."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the memory is publicly visible in the Memory Garden."
+        },
+        "accentTone": {
+          "type": "string",
+          "enum": ["cyan", "amethyst", "gold", "rose"],
+          "description": "Visual crystal frame tint for the memory card."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the administrator who created the memory."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name of the curator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "imageUrl",
+        "memoryDate",
+        "published",
+        "accentTone",
+        "authorUid",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Wish": {
+      "title": "Wish",
+      "description": "Public-safe community wish awaiting or approved for display on the Wish Tree (no PII stored).",
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 160,
+          "description": "Short wish text submitted by a visitor."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28,
+          "description": "Optional public nickname/alias (defaults to Dreamer)."
+        },
+        "ornamentColor": {
+          "type": "string",
+          "enum": ["gold", "cyan", "amethyst", "rose"],
+          "description": "Color of the hanging star ornament on the Wish Tree."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved"],
+          "description": "Moderation state; created strictly as pending and approved only by admins."
+        },
+        "wishKey": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$",
+          "description": "Hex digest of normalized wish content used for duplicate prevention."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of submission."
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when an administrator approved the wish."
+        }
+      },
+      "required": [
+        "message",
+        "displayName",
+        "ornamentColor",
+        "status",
+        "wishKey",
+        "createdAt"
+      ]
+    },
+    "WishRateLimit": {
+      "title": "WishRateLimit",
+      "description": "Private per-user cooldown record preventing rapid or duplicate wish spam.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated user UID."
+        },
+        "lastWishAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the user's most recent wish submission."
+        },
+        "lastWishKey": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$",
+          "description": "Hex digest of the user's most recent wish."
+        }
+      },
+      "required": ["uid", "lastWishAt", "lastWishKey"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administrator allowlist documents keyed by Firebase Auth UID."
+    },
+    "/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/Memory" },
+      "description": "Community Memory Garden cards managed exclusively by verified admins."
+    },
+    "/wishes/{wishId}": {
+      "schema": { "$ref": "#/entities/Wish" },
+      "description": "Public-safe Wish Tree ornaments (keyed by w_<hash> for global duplicate protection)."
+    },
+    "/wishLimits/{uid}": {
+      "schema": { "$ref": "#/entities/WishRateLimit" },
+      "description": "Private per-user wish submission cooldown and duplicate guard records."
+    }
+  }
+}
